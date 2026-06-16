@@ -1,0 +1,6 @@
+{
+  "name": "Rellenador y Editor de PDF Albaranes",
+  "description": "Aplicación interactiva para cargar, diseñar, rellenar y descargar albaranes y facturas en formato PDF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
