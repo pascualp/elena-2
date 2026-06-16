@@ -114,11 +114,10 @@ export default function DocumentPreview({
   const envStartY = 193 + (N_art * 18.2) + 48;
   const E_env = riuData.envases.length;
   const commentYOffset = envStartY + (E_env * 16.2) + 21;
-
   // -------------------------------------------------------------
   // VIEW MODE 1: ORIGINAL PDF UPLOADED BACKGROUND & OVERLAY FIELDWRITING EDIT COMPONENT
   // -------------------------------------------------------------
-  if (basePdfBuffer) {
+  if (basePdfBuffer && !isRiuTemplate) {
     return (
       <div className="relative w-full max-w-2xl mx-auto flex flex-col items-center">
         {renderError && (
@@ -162,548 +161,100 @@ export default function DocumentPreview({
               </Document>
           </div>
 
-          {/* ------------------------------------------------------- */}
-          {/* INTERACTIVE EDIT OVERLAYS FOR ALBARAN RIU TEMPLATE MODE */}
-          {/* ------------------------------------------------------- */}
-          {isRiuTemplate ? (
-            <div className="absolute inset-0 z-10 p-0 text-slate-900 overflow-hidden pointer-events-auto select-text font-sans">
-              
-              {/* DATE OF DELIVERY INPUT */}
-              <input
-                type="text"
-                value={riuData.fechaEntrega}
-                onChange={(e) => {
-                  if (setRiuData) {
-                    setRiuData(prev => ({ ...prev, fechaEntrega: e.target.value }));
-                  }
-                }}
-                className="absolute bg-transparent hover:bg-rose-50/40 focus:bg-rose-50/80 text-rose-600 font-bold text-center border-b border-dashed border-rose-400 focus:border-rose-500 rounded-none outline-none text-[12px] p-0 leading-none transition-all"
-                style={{
-                  left: '81.5%',
-                  top: '14.5%',
-                  width: '12.8%',
-                  height: '2.4%',
-                }}
-                title="Fecha de Entrega (Haz click para editar)"
-                placeholder="DD/MM/AAAA"
-              />
-
-              {/* RE-COMPUTED GRAND TOTAL BOX OUTPUT DISPLAY (READ-ONLY IN PREVIEW) */}
-              <div 
-                className="absolute border border-black bg-white font-mono font-bold text-rose-700 flex items-center justify-end pr-2 text-[10px]"
-                style={{
-                  left: '60.5%',
-                  top: `${((193 + (N_art * 18.2) + 16) / 841.89) * 100}%`,
-                  width: '33.8%',
-                  height: '2.0%',
-                }}
-                title="Suma total recalculada automáticamente en tiempo real"
-              >
-                {totalImporte.toFixed(2)} EUR
-              </div>
-
-              {/* INLINE EDIT FOR ARTICLES ROW "SERVIDO" */}
-              {riuData.articulos.map((art, index) => {
-                const currentYOffset = 193 + (index + 1) * 18.2;
-                const topPct = (currentYOffset / 841.89) * 100;
-                
-                return (
-                  <input
-                    key={`art-servido-canvas-${index}`}
-                    type="text"
-                    value={art.servido}
-                    onChange={(e) => {
-                      if (setRiuData) {
-                        setRiuData(prev => {
-                          const list = [...prev.articulos];
-                          list[index] = { ...list[index], servido: e.target.value };
-                          return { ...prev, articulos: list };
-                        });
-                      }
-                    }}
-                    className="absolute bg-transparent hover:bg-rose-50/50 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-center border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-xs p-0 transition-all pointer-events-auto"
-                    style={{
-                      left: '79.2%',
-                      top: `${topPct}%`,
-                      width: '5.2%',
-                      height: '2.0%',
-                    }}
-                    title={`Fila de artículo ${index + 1}`}
-                    placeholder="-"
-                  />
-                );
-              })}
-
-              {/* DYNAMIC ROW CONTROL FOR ARTICULOS */}
-              <div 
-                className="absolute flex flex-col gap-1 z-50 pointer-events-auto"
-                style={{
-                  left: '85%',
-                  top: `${((193 + 18.2) / 841.89) * 100}%`,
-                }}
-              >
-                <button
-                  onClick={() => {
-                    if (setRiuData) {
-                      setRiuData(prev => ({
-                        ...prev,
-                        articulos: [...prev.articulos, { codigoLinea: '', codigoArticulo: '', descripcion: '', marca: '', udm: '', pedido: 0, servido: '', precioEur: 0 }]
-                      }));
-                    }
-                  }}
-                  className="bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 rounded shadow-sm w-4 h-4 flex items-center justify-center text-xs font-bold leading-none cursor-pointer"
-                  title="Añadir celda para artículo"
-                >
-                  +
-                </button>
-                {riuData.articulos.length > 1 && (
-                  <button
-                    onClick={() => {
-                      if (setRiuData) {
-                        setRiuData(prev => ({
-                          ...prev,
-                          articulos: prev.articulos.slice(0, -1)
-                        }));
-                      }
-                    }}
-                    className="bg-white border text-stone-400 hover:bg-stone-50 rounded shadow-sm w-4 h-4 flex items-center justify-center text-[10px] font-bold leading-none cursor-pointer"
-                    title="Eliminar última celda"
-                  >
-                    -
-                  </button>
-                )}
-              </div>
-
-              {/* INLINE EDITS FOR ENVASES ROWS (SERVIDO & DEVUELTO) */}
-              {riuData.envases.map((env, index) => {
-                const envYOffset = envStartY + (index + 1) * 16.2;
-                const topPct = (envYOffset / 841.89) * 100;
-
-                return (
-                  <React.Fragment key={`env-canvas-${index}`}>
-                    {/* Servido Envase */}
-                    <input
-                      type="text"
-                      value={env.servido}
-                      onChange={(e) => {
-                        if (setRiuData) {
-                          setRiuData(prev => {
-                            const list = [...prev.envases];
-                            list[index] = { ...list[index], servido: e.target.value };
-                            return { ...prev, envases: list };
-                          });
-                        }
-                      }}
-                      className="absolute bg-transparent hover:bg-rose-50/40 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-center border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-[11px] p-0 transition-all pointer-events-auto"
-                      style={{
-                        left: '71.4%',
-                        top: `${topPct}%`,
-                        width: '5.0%',
-                        height: '1.8%',
-                      }}
-                      title={`Envase fila ${index + 1}`}
-                      placeholder="-"
-                    />
-                    
-                    {/* Devuelto Envase */}
-                    <input
-                      type="text"
-                      value={env.devuelto}
-                      onChange={(e) => {
-                        if (setRiuData) {
-                          setRiuData(prev => {
-                            const list = [...prev.envases];
-                            list[index] = { ...list[index], devuelto: e.target.value };
-                            return { ...prev, envases: list };
-                          });
-                        }
-                      }}
-                      className="absolute bg-transparent hover:bg-rose-50/40 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-center border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-[11px] p-0 transition-all pointer-events-auto"
-                      style={{
-                        left: '79.3%',
-                        top: `${topPct}%`,
-                        width: '5.0%',
-                        height: '1.8%',
-                      }}
-                      title={`Envase Devuelto fila ${index + 1}`}
-                      placeholder="-"
-                    />
-                  </React.Fragment>
-                );
-              })}
-
-              {/* DYNAMIC ROW CONTROL FOR ENVASES */}
-              <div 
-                className="absolute flex flex-col gap-1 z-50 pointer-events-auto"
-                style={{
-                  left: '85.5%',
-                  top: `${((envStartY + 16.2) / 841.89) * 100}%`,
-                }}
-              >
-                <button
-                  onClick={() => {
-                    if (setRiuData) {
-                      setRiuData(prev => ({
-                        ...prev,
-                        envases: [...prev.envases, { codigoLinea: '', codigoArticulo: '', descripcion: '', marca: '', udm: '', servido: '', devuelto: '', precioEur: 0 }]
-                      }));
-                    }
-                  }}
-                  className="bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 rounded shadow-sm w-4 h-4 flex items-center justify-center text-xs font-bold leading-none cursor-pointer"
-                  title="Añadir fila de envase"
-                >
-                  +
-                </button>
-                {riuData.envases.length > 1 && (
-                  <button
-                    onClick={() => {
-                      if (setRiuData) {
-                        setRiuData(prev => ({
-                          ...prev,
-                          envases: prev.envases.slice(0, -1)
-                        }));
-                      }
-                    }}
-                    className="bg-white border text-stone-400 hover:bg-stone-50 rounded shadow-sm w-4 h-4 flex items-center justify-center text-[10px] font-bold leading-none cursor-pointer"
-                    title="Eliminar última fila de envase"
-                  >
-                    -
-                  </button>
-                )}
-              </div>
-
-              {/* COMENTARIO INPUT OVERLAY */}
-              <input
-                type="text"
-                value={riuData.comentario}
-                onChange={(e) => {
-                  if (setRiuData) {
-                    setRiuData(prev => ({ ...prev, comentario: e.target.value }));
-                  }
-                }}
-                className="absolute bg-transparent hover:bg-rose-50/40 focus:bg-rose-50/80 text-rose-600 font-bold text-left px-1 border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-xs p-0 transition-all"
-                style={{
-                  left: '17.6%',
-                  top: `${(commentYOffset / 841.89) * 100}%`,
-                  width: '76.8%',
-                  height: '2.1%',
-                }}
-                title="Comentario del Albarán"
-                placeholder="Introducir comentarios..."
-              />
-
-              {/* CONTROL DE ENTREGA HOUR */}
-              <input
-                type="text"
-                value={riuData.controlEntrega.hora}
-                onChange={(e) => {
-                  if (setRiuData) {
-                    setRiuData(prev => ({
-                      ...prev,
-                      controlEntrega: { ...prev.controlEntrega, hora: e.target.value }
-                    }));
-                  }
-                }}
-                className="absolute bg-transparent hover:bg-rose-50/40 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-left px-1 border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-[11px] p-0 transition-all"
-                style={{
-                  left: '11.4%',
-                  top: `${((commentYOffset + 50) / 841.89) * 100}%`,
-                  width: '24.0%',
-                  height: '1.9%',
-                }}
-                title="Hora de entrega controlada"
-                placeholder="09:00"
-              />
-
-              {/* NOMBRE QUIEN RECIBE */}
-              <input
-                type="text"
-                value={riuData.controlEntrega.quienRecibe}
-                onChange={(e) => {
-                  if (setRiuData) {
-                    setRiuData(prev => ({
-                      ...prev,
-                      controlEntrega: { ...prev.controlEntrega, quienRecibe: e.target.value }
-                    }));
-                  }
-                }}
-                className="absolute bg-transparent hover:bg-rose-50/40 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-left px-1 border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-[11px] p-0 transition-all"
-                style={{
-                  left: '5.9%',
-                  top: `${((commentYOffset + 74) / 841.89) * 100}%`,
-                  width: '32.0%',
-                  height: '1.9%',
-                }}
-                title="Nombre del receptor (SR.)"
-                placeholder="..."
-              />
-
-              {/* NOMBRE QUIEN ENTREGA */}
-              <input
-                type="text"
-                value={riuData.controlEntrega.quienEntrega}
-                onChange={(e) => {
-                  if (setRiuData) {
-                    setRiuData(prev => ({
-                      ...prev,
-                      controlEntrega: { ...prev.controlEntrega, quienEntrega: e.target.value }
-                    }));
-                  }
-                }}
-                className="absolute bg-transparent hover:bg-rose-50/40 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-left px-1 border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-[11px] p-0 transition-all"
-                style={{
-                  left: '5.9%',
-                  top: `${((commentYOffset + 98) / 841.89) * 100}%`,
-                  width: '32.0%',
-                  height: '1.9%',
-                }}
-                title="Nombre de quién entrega (SR.)"
-                placeholder="..."
-              />
-
-              {/* VERIFICATION CHECKBOX: TOTAL */}
-              <div 
-                onClick={() => {
-                  if (setRiuData) {
-                    setRiuData(prev => ({
-                      ...prev,
-                      controlEntrega: { ...prev.controlEntrega, mercanciaVerificada: 'total' }
-                    }));
-                  }
-                }}
-                className="absolute border border-rose-450 bg-transparent hover:bg-rose-50 cursor-pointer rounded-none flex items-center justify-center font-bold text-rose-650 text-[12px]"
-                style={{
-                  left: '64.3%',
-                  top: `${((commentYOffset + 50) / 841.89) * 100}%`,
-                  width: '2.5%',
-                  height: '1.7%',
-                }}
-                title="Verificación de mercancía: TOTAL"
-              >
-                {riuData.controlEntrega.mercanciaVerificada === 'total' ? 'X' : ''}
-              </div>
-
-              {/* VERIFICATION CHECKBOX: PARCIAL */}
-              <div 
-                onClick={() => {
-                  if (setRiuData) {
-                    setRiuData(prev => ({
-                      ...prev,
-                      controlEntrega: { ...prev.controlEntrega, mercanciaVerificada: 'parcial' }
-                    }));
-                  }
-                }}
-                className="absolute border border-rose-450 bg-transparent hover:bg-rose-50 cursor-pointer rounded-none flex items-center justify-center font-bold text-rose-650 text-[12px]"
-                style={{
-                  left: '64.3%',
-                  top: `${((commentYOffset + 62) / 841.89) * 100}%`,
-                  width: '2.5%',
-                  height: '1.7%',
-                }}
-                title="Verificación de mercancía: PARCIAL"
-              >
-                {riuData.controlEntrega.mercanciaVerificada === 'parcial' ? 'X' : ''}
-              </div>
-
-              {/* PARCIAL PERCENTAGE INPUT (CONDITIONAL DISPLAY) */}
-              {riuData.controlEntrega.mercanciaVerificada === 'parcial' && (
-                <input
-                  type="text"
-                  value={riuData.controlEntrega.parcialPorcentaje}
-                  onChange={(e) => {
-                    if (setRiuData) {
-                      setRiuData(prev => ({
-                        ...prev,
-                        controlEntrega: { ...prev.controlEntrega, parcialPorcentaje: e.target.value }
-                      }));
-                    }
-                  }}
-                  className="absolute bg-rose-50/70 text-rose-700 font-bold text-center border-b border-dashed border-rose-400 rounded-none outline-none text-[10px] p-0"
-                  style={{
-                    left: '70.5%',
-                    top: `${((commentYOffset + 62) / 841.89) * 100}%`,
-                    width: '6.0%',
-                    height: '1.7%',
-                  }}
-                  placeholder="%"
-                  title="Porcentaje de mercancía verificada"
-                />
-              )}
-
-              {/* VERIFICATION CHECKBOX: NADA */}
-              <div 
-                onClick={() => {
-                  if (setRiuData) {
-                    setRiuData(prev => ({
-                      ...prev,
-                      controlEntrega: { ...prev.controlEntrega, mercanciaVerificada: 'nada' }
-                    }));
-                  }
-                }}
-                className="absolute border border-rose-450 bg-transparent hover:bg-rose-50 cursor-pointer rounded-none flex items-center justify-center font-bold text-rose-650 text-[12px]"
-                style={{
-                  left: '64.3%',
-                  top: `${((commentYOffset + 74) / 841.89) * 100}%`,
-                  width: '2.5%',
-                  height: '1.7%',
-                }}
-                title="Verificación de mercancía: NADA"
-              >
-                {riuData.controlEntrega.mercanciaVerificada === 'nada' ? 'X' : ''}
-              </div>
-
-              {/* AUSENCIA RECEPTOR */}
-              <input
-                type="text"
-                value={riuData.controlEntrega.ausenciaReceptor}
-                onChange={(e) => {
-                  if (setRiuData) {
-                    setRiuData(prev => ({
-                      ...prev,
-                      controlEntrega: { ...prev.controlEntrega, ausenciaReceptor: e.target.value }
-                    }));
-                  }
-                }}
-                className="absolute bg-transparent hover:bg-rose-50/40 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-left px-1 border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-[11px] p-0 transition-all"
-                style={{
-                  left: '50.0%',
-                  top: `${((commentYOffset + 98) / 841.89) * 100}%`,
-                  width: '45.0%',
-                  height: '1.9%',
-                }}
-                title="Control de entrega para ausencia de receptor"
-                placeholder="..."
-              />
-
-              {/* NO PEDIDO HEADERS */}
-              <input
-                type="text"
-                value={riuData.noPedido}
-                onChange={(e) => {
-                  if (setRiuData) {
-                    setRiuData(prev => ({ ...prev, noPedido: e.target.value }));
-                  }
-                }}
-                className="absolute bg-transparent hover:bg-rose-50/30 focus:bg-rose-50/80 text-slate-900 font-mono font-bold text-right border-b border-dashed border-gray-400 focus:border-rose-550 rounded-none outline-none text-[10px] p-0"
-                style={{
-                  left: '73.0%',
-                  top: '9.3%',
-                  width: '21.0%',
-                  height: '1.7%',
-                }}
-              />
-              {/* FECHA PEDIDO HEADER */}
-              <input
-                type="text"
-                value={riuData.fechaPedido}
-                onChange={(e) => {
-                  if (setRiuData) {
-                    setRiuData(prev => ({ ...prev, fechaPedido: e.target.value }));
-                  }
-                }}
-                className="absolute bg-transparent hover:bg-rose-50/30 focus:bg-rose-50/80 text-slate-800 font-mono text-right border-b border-dashed border-gray-400 focus:border-rose-550 rounded-none outline-none text-[10px] p-0"
-                style={{
-                  left: '73.0%',
-                  top: '10.8%',
-                  width: '21.0%',
-                  height: '1.7%',
-                }}
-              />
-              {/* FECHA PREVISTA HEADER */}
-              <input
-                type="text"
-                value={riuData.fechaPrevista}
-                onChange={(e) => {
-                  if (setRiuData) {
-                    setRiuData(prev => ({ ...prev, fechaPrevista: e.target.value }));
-                  }
-                }}
-                className="absolute bg-transparent hover:bg-rose-50/30 focus:bg-rose-50/80 text-slate-800 font-mono text-right border-b border-dashed border-gray-400 focus:border-rose-550 rounded-none outline-none text-[10px] p-0"
-                style={{
-                  left: '73.0%',
-                  top: '12.2%',
-                  width: '21.0%',
-                  height: '1.7%',
-                }}
-              />
-
-            </div>
-          ) : (
-            // Custom designed template overlay mapping over actual rendered PDF!
-            <div className="absolute inset-0 z-10 p-0 text-slate-900">
-              {customTemplate.fields.map((field) => {
-                const isSelected = selectedFieldId === field.id;
-                const value = filledValues[field.id];
-                
-                return (
-                  <div
-                    key={field.id}
-                    draggable={designMode}
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData('text/plain', JSON.stringify({ id: field.id }));
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (setSelectedFieldId) setSelectedFieldId(field.id);
-                    }}
-                    className={`absolute p-0.5 text-xs select-none rounded group transition-all duration-150 ${
-                      designMode 
-                        ? isSelected
-                          ? 'bg-amber-500/30 ring-2 ring-amber-500 z-30 text-amber-900 border border-amber-600'
-                          : 'bg-indigo-500/20 hover:bg-indigo-500/40 border border-dashed border-indigo-400 z-20 text-indigo-900'
-                        : 'bg-transparent z-10'
-                    }`}
-                    style={{
-                      left: `${field.x}%`,
-                      top: `${field.y}%`,
-                      fontSize: `${field.fontSize || 10}px`,
-                      color: field.color || '#1e293b',
-                      fontWeight: field.fontStyle === 'bold' ? 'bold' : 'normal',
-                      fontFamily: field.fontStyle === 'monospace' ? 'monospace' : 'sans-serif',
-                    }}
-                  >
-                    {designMode && (
-                      <span className="absolute -top-4 left-0 bg-slate-800 text-white text-[9px] px-1 rounded shadow-md opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-40">
-                        {field.name}
-                      </span>
-                    )}
-
-                    {field.type === 'checkbox' ? (
-                      <input
-                        type="checkbox"
-                        checked={value === true || value === 'true'}
-                        onChange={(e) => {
-                          if (setFilledValues) {
-                            setFilledValues(prev => ({ ...prev, [field.id]: e.target.checked }));
-                          }
-                        }}
-                        className="w-4 h-4 cursor-pointer inline-block border border-gray-400"
-                      />
-                    ) : (
-                      <input
-                        type="text"
-                        value={value !== undefined ? String(value) : ''}
-                        placeholder={field.name}
-                        onChange={(e) => {
-                          if (setFilledValues) {
-                            setFilledValues(prev => ({ ...prev, [field.id]: e.target.value }));
-                          }
-                        }}
-                        className="bg-rose-50/20 hover:bg-rose-50/50 focus:bg-white border border-dashed border-rose-350 focus:border-rose-450 focus:ring-1 focus:ring-rose-450 outline-none p-0.5 rounded leading-none text-center inline-block"
-                        style={{
-                          fontSize: `${field.fontSize || 10}px`,
-                          color: field.color || '#1e293b',
-                          fontWeight: field.fontStyle === 'bold' ? 'bold' : 'normal',
-                          fontFamily: field.fontStyle === 'monospace' ? 'monospace' : 'sans-serif',
-                        }}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+          {/* PDF PAGINATION CONTROLS */}
+          {numPages && numPages > 1 && (
+             <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-50 flex gap-4 items-center bg-white/95 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg border border-stone-200 pointer-events-auto">
+               <button 
+                 onClick={(e) => { e.preventDefault(); setPageNumber(prev => Math.max(prev - 1, 1)); }}
+                 disabled={pageNumber <= 1}
+                 className="text-stone-600 hover:text-rose-600 disabled:opacity-50 text-xs font-bold cursor-pointer"
+               >
+                 &lt; Anterior
+               </button>
+               <span className="text-xs font-medium text-stone-500">Página {pageNumber} de {numPages}</span>
+               <button 
+                 onClick={(e) => { e.preventDefault(); setPageNumber(prev => Math.min(prev + 1, numPages)); }}
+                 disabled={pageNumber >= numPages}
+                 className="text-stone-600 hover:text-rose-600 disabled:opacity-50 text-xs font-bold cursor-pointer"
+               >
+                 Siguiente &gt;
+               </button>
+             </div>
           )}
 
+          {/* Custom designed template overlay mapping over actual rendered PDF! */}
+          <div className="absolute inset-0 z-10 p-0 text-slate-900">
+            {customTemplate?.fields.map((field) => {
+              const isSelected = selectedFieldId === field.id;
+              const value = filledValues[field.id];
+              
+              return (
+                <div
+                  key={field.id}
+                  draggable={designMode}
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('text/plain', JSON.stringify({ id: field.id }));
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (setSelectedFieldId) setSelectedFieldId(field.id);
+                  }}
+                  className={`absolute p-0.5 text-xs select-none rounded group transition-all duration-150 ${
+                    designMode 
+                      ? isSelected
+                        ? 'bg-amber-500/30 ring-2 ring-amber-500 z-30 text-amber-900 border border-amber-600'
+                        : 'bg-indigo-500/20 hover:bg-indigo-500/40 border border-dashed border-indigo-400 z-20 text-indigo-900'
+                      : 'bg-transparent z-10'
+                  }`}
+                  style={{
+                    left: `${field.x}%`,
+                    top: `${field.y}%`,
+                    fontSize: `${field.fontSize || 10}px`,
+                    color: field.color || '#1e293b',
+                    fontWeight: field.fontStyle === 'bold' ? 'bold' : 'normal',
+                    fontFamily: field.fontStyle === 'monospace' ? 'monospace' : 'sans-serif',
+                  }}
+                >
+                  {designMode && (
+                    <span className="absolute -top-4 left-0 bg-slate-800 text-white text-[9px] px-1 rounded shadow-md opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-40">
+                      {field.name}
+                    </span>
+                  )}
+
+                  {field.type === 'checkbox' ? (
+                    <input
+                      type="checkbox"
+                      checked={value === true || value === 'true'}
+                      onChange={(e) => {
+                        if (setFilledValues) {
+                          setFilledValues(prev => ({ ...prev, [field.id]: e.target.checked }));
+                        }
+                      }}
+                      className="w-4 h-4 cursor-pointer inline-block border border-gray-400"
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={value !== undefined ? String(value) : ''}
+                      placeholder={field.name}
+                      onChange={(e) => {
+                        if (setFilledValues) {
+                          setFilledValues(prev => ({ ...prev, [field.id]: e.target.value }));
+                        }
+                      }}
+                      className="bg-rose-50/20 hover:bg-rose-50/50 focus:bg-white border border-dashed border-rose-350 focus:border-rose-450 focus:ring-1 focus:ring-rose-450 outline-none p-0.5 rounded leading-none text-center inline-block"
+                      style={{
+                        fontSize: `${field.fontSize || 10}px`,
+                        color: field.color || '#1e293b',
+                        fontWeight: field.fontStyle === 'bold' ? 'bold' : 'normal',
+                        fontFamily: field.fontStyle === 'monospace' ? 'monospace' : 'sans-serif',
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     );
@@ -832,10 +383,50 @@ export default function DocumentPreview({
   // VIEW MODE 3: HIGH FIDELITY HTML SIMULATOR PREVIEW INLINE EDITABLE
   // -------------------------------------------------------------
   return (
-    <div 
-      id="document-preview-container"
-      className="bg-white border border-stone-400 shadow-2xl rounded-none p-10 max-w-3xl mx-auto font-sans text-gray-900 aspect-[1/1.41] w-full"
-    >
+    <div className="w-full flex flex-col items-center">
+      {basePdfBuffer && isRiuTemplate && (
+        <div className="w-full mb-8 flex flex-col items-center select-none bg-stone-200/50 p-4 rounded-xl border border-stone-200">
+          <h3 className="text-xs font-bold text-stone-500 mb-3 uppercase tracking-wider flex items-center gap-2">
+            <FileText className="w-4 h-4" />
+            PDF Original de Referencia
+          </h3>
+          <div className="relative border border-stone-300 shadow-md rounded overflow-hidden max-w-[600px] w-full">
+            <Document
+              file={pdfFile}
+              onLoadSuccess={onDocumentLoadSuccess}
+              onLoadError={onDocumentLoadError}
+              loading={<Loader2 className="w-4 h-4 animate-spin m-10 text-rose-500" />}
+            >
+              <Page pageNumber={pageNumber} renderTextLayer={false} renderAnnotationLayer={false} width={600} />
+            </Document>
+            
+            {numPages && numPages > 1 && (
+              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-50 flex gap-4 items-center bg-white/95 backdrop-blur-sm px-4 py-2 rounded-full shadow-lg border border-stone-200 pointer-events-auto">
+                <button 
+                  onClick={(e) => { e.preventDefault(); setPageNumber(prev => Math.max(prev - 1, 1)); }}
+                  disabled={pageNumber <= 1}
+                  className="text-stone-600 hover:text-rose-600 disabled:opacity-50 text-xs font-bold cursor-pointer"
+                >
+                  &lt; Ant
+                </button>
+                <span className="text-xs font-medium text-stone-500">Pág {pageNumber}/{numPages}</span>
+                <button 
+                  onClick={(e) => { e.preventDefault(); setPageNumber(prev => Math.min(prev + 1, numPages)); }}
+                  disabled={pageNumber >= numPages}
+                  className="text-stone-600 hover:text-rose-600 disabled:opacity-50 text-xs font-bold cursor-pointer"
+                >
+                  Sig &gt;
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div 
+        id="document-preview-container"
+        className="bg-white border border-stone-400 shadow-2xl rounded-none p-10 max-w-3xl mx-auto font-sans text-gray-900 aspect-[1/1.41] w-full"
+      >
       <div className="flex flex-col justify-between h-full">
         
         {/* Title Section */}
@@ -1285,6 +876,7 @@ export default function DocumentPreview({
         </div>
 
       </div>
+    </div>
     </div>
   );
 }

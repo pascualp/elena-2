@@ -524,10 +524,27 @@ export async function generateRiuPdfOverlay(
   }
 
   // 2. Overlay Articles served quantities and individual totals
-  let currentY = height - 193; // Matches standard table positioning
+  let pageIndex = 0;
+  let currentPage = pages[0];
+  let currentY = height - 193; // Matches standard table positioning on Page 1
   let totalSuma = 0;
 
+  // Helper to right-align on the active page
+  function rightTextActive(text: string, xRight: number, y: number, sz: number, fnt: any, col: any) {
+    const textWidth = fnt.widthOfTextAtSize(text, sz);
+    currentPage.drawText(text, { x: xRight - textWidth, y: y, size: sz, font: fnt, color: col });
+  }
+
   data.articulos.forEach((art) => {
+    if (currentY < 60) {
+      // Advance to next page if available
+      if (pageIndex + 1 < pages.length) {
+        pageIndex++;
+        currentPage = pages[pageIndex];
+        currentY = height - 100; // Guessing the table starts around 100 on subsequent pages
+      }
+    }
+    
     currentY -= 18;
 
     const isFilled = art.servido !== '';
@@ -536,43 +553,63 @@ export async function generateRiuPdfOverlay(
     
     if (isFilled) {
       totalSuma += itemTotal;
-      // Draw SERVIDO
-      drawRightText(art.servido, 502, currentY, 9, fontBold, red);
-      // Draw individual computed total
-      drawRightText(itemTotal.toFixed(2), 560, currentY, 9, fontBold, red);
+      rightTextActive(art.servido, 502, currentY, 9, fontBold, red);
+      rightTextActive(itemTotal.toFixed(2), 560, currentY, 9, fontBold, red);
     }
   });
 
   // 3. Draw Grand Total Sum
+  if (currentY < 40) {
+     if (pageIndex + 1 < pages.length) {
+        pageIndex++;
+        currentPage = pages[pageIndex];
+        currentY = height - 100;
+     }
+  }
   currentY -= 18;
   if (totalSuma > 0) {
-    drawRightText(`${totalSuma.toFixed(2)} EUR`, width - 35, currentY, 9, fontBold, red);
+    rightTextActive(`${totalSuma.toFixed(2)} EUR`, width - 35, currentY, 9, fontBold, red);
   }
 
   // 4. Draw Envases quantities (served, returned, differences)
   let envY = currentY - 48; // Space displacement below articles
   data.envases.forEach((env) => {
+    if (envY < 40) {
+      if (pageIndex + 1 < pages.length) {
+        pageIndex++;
+        currentPage = pages[pageIndex];
+        envY = height - 100;
+      }
+    }
     envY -= 16;
     
     if (env.servido !== '') {
-      drawRightText(env.servido, 455, envY, 8, fontMono, red);
+      rightTextActive(env.servido, 455, envY, 8, fontMono, red);
     }
     if (env.devuelto !== '') {
-      drawRightText(env.devuelto, 502, envY, 8, fontMono, red);
+      rightTextActive(env.devuelto, 502, envY, 8, fontMono, red);
     }
 
     if (env.servido !== '' || env.devuelto !== '') {
       const s = env.servido ? parseFloat(env.servido) : 0;
       const d = env.devuelto ? parseFloat(env.devuelto) : 0;
       const diff = s - d;
-      drawRightText(String(diff), 560, envY, 8, fontBold, red);
+      rightTextActive(String(diff), 560, envY, 8, fontBold, red);
     }
   });
 
   // 5. Draw Comentarios
-  const commentY = envY - 22;
+  let commentY = envY - 22;
+  if (commentY < 120) {
+      if (pageIndex + 1 < pages.length) {
+        pageIndex++;
+        currentPage = pages[pageIndex];
+        commentY = height - 120;
+      }
+  }
+  
   if (data.comentario) {
-    page.drawText(data.comentario, {
+    currentPage.drawText(data.comentario, {
       x: 105,
       y: commentY,
       size: 8.5,
@@ -586,7 +623,7 @@ export async function generateRiuPdfOverlay(
 
   // Delivery Hour
   if (data.controlEntrega.hora) {
-    page.drawText(data.controlEntrega.hora, {
+    currentPage.drawText(data.controlEntrega.hora, {
       x: 68,
       y: controlY + 52,
       size: 8,
@@ -597,7 +634,7 @@ export async function generateRiuPdfOverlay(
   
   // Who Receives
   if (data.controlEntrega.quienRecibe) {
-    page.drawText(`SR. ${data.controlEntrega.quienRecibe}`, {
+    currentPage.drawText(`SR. ${data.controlEntrega.quienRecibe}`, {
       x: 35,
       y: controlY + 28,
       size: 8,
@@ -608,7 +645,7 @@ export async function generateRiuPdfOverlay(
   
   // Who Delivers
   if (data.controlEntrega.quienEntrega) {
-    page.drawText(`SR. ${data.controlEntrega.quienEntrega}`, {
+    currentPage.drawText(`SR. ${data.controlEntrega.quienEntrega}`, {
       x: 35,
       y: controlY + 4,
       size: 8,
@@ -624,19 +661,19 @@ export async function generateRiuPdfOverlay(
   const isNada = data.controlEntrega.mercanciaVerificada === 'nada';
 
   if (isTotal) {
-    page.drawText('X', { x: midX + 85, y: controlY + 52, size: 9, font: fontBold, color: red });
+    currentPage.drawText('X', { x: midX + 85, y: controlY + 52, size: 9, font: fontBold, color: red });
   }
   if (isParcial) {
     const pPct = data.controlEntrega.parcialPorcentaje || '100';
-    page.drawText(`X   (${pPct}%)`, { x: midX + 85, y: controlY + 40, size: 9, font: fontBold, color: red });
+    currentPage.drawText(`X   (${pPct}%)`, { x: midX + 85, y: controlY + 40, size: 9, font: fontBold, color: red });
   }
   if (isNada) {
-    page.drawText('X', { x: midX + 85, y: controlY + 28, size: 9, font: fontBold, color: red });
+    currentPage.drawText('X', { x: midX + 85, y: controlY + 28, size: 9, font: fontBold, color: red });
   }
 
   // Ausencia Receptor
   if (data.controlEntrega.ausenciaReceptor) {
-    page.drawText(data.controlEntrega.ausenciaReceptor, {
+    currentPage.drawText(data.controlEntrega.ausenciaReceptor, {
       x: midX,
       y: controlY + 4,
       size: 8,

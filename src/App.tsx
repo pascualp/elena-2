@@ -51,6 +51,26 @@ function savePdfToIndexedDB(buffer: ArrayBuffer, fileName: string) {
   };
 }
 
+function deletePdfFromIndexedDB(onDone: () => void) {
+  const request = indexedDB.open(DB_NAME, DB_VERSION);
+  request.onsuccess = (e) => {
+    const db = (e.target as any).result;
+    if (!db.objectStoreNames.contains(STORE_NAME)) {
+      onDone();
+      return;
+    }
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const store = tx.objectStore(STORE_NAME);
+    const delReq = store.delete('base_pdf');
+    delReq.onsuccess = () => {
+      onDone();
+    };
+    delReq.onerror = () => {
+      onDone();
+    };
+  };
+}
+
 function loadPdfFromIndexedDB(onLoad: (buffer: ArrayBuffer, fileName: string) => void) {
   const request = indexedDB.open(DB_NAME, DB_VERSION);
   request.onupgradeneeded = (e) => {
@@ -361,9 +381,11 @@ export default function App() {
 
   // Reset Albarán RIU data
   const handleResetRiu = () => {
-    if (confirm('¿Estás seguro de que deseas limpiar y restablecer el formulario del Albarán RIU?')) {
+    if (confirm('¿Estás seguro de que deseas empezar de cero? Esto eliminará el PDF cargado y vaciará el formulario de datos guardados.')) {
       localStorage.removeItem(LOCAL_STORAGE_KEY_RIU);
-      window.location.reload();
+      deletePdfFromIndexedDB(() => {
+        window.location.reload();
+      });
     }
   };
 
