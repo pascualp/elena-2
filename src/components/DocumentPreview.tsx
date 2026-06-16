@@ -425,9 +425,9 @@ export default function DocumentPreview({
 
       <div 
         id="document-preview-container"
-        className="bg-white border border-stone-400 shadow-2xl rounded-none p-10 max-w-3xl mx-auto font-sans text-gray-900 aspect-[1/1.41] w-full"
+        className="bg-white border border-stone-400 shadow-2xl rounded p-6 sm:p-10 max-w-3xl mx-auto font-sans text-gray-900 w-full"
       >
-      <div className="flex flex-col justify-between h-full">
+      <div className="flex flex-col gap-6">
         
         {/* Title Section */}
         <div className="text-center relative mb-6">
@@ -570,6 +570,38 @@ export default function DocumentPreview({
               })}
             </tbody>
           </table>
+          
+          {/* Dynamic Row Controls for Articulos */}
+          <div className="flex justify-start gap-2 mt-2 px-1">
+            <button
+              onClick={() => {
+                if (setRiuData) {
+                  setRiuData(prev => ({
+                    ...prev,
+                    articulos: [...prev.articulos, { codigoLinea: '', codigoArticulo: '', descripcion: '', marca: '', udm: '', pedido: 0, servido: '', precioEur: 0 }]
+                  }));
+                }
+              }}
+              className="px-2 py-1 bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-600 text-[10px] rounded flex items-center gap-1 font-bold transition-colors"
+            >
+              + Añadir Artículo
+            </button>
+            {riuData.articulos.length > 1 && (
+              <button
+                onClick={() => {
+                  if (setRiuData) {
+                    setRiuData(prev => ({
+                      ...prev,
+                      articulos: prev.articulos.slice(0, -1)
+                    }));
+                  }
+                }}
+                className="px-2 py-1 bg-white hover:bg-rose-50 border border-stone-300 text-stone-400 hover:text-rose-600 text-[10px] rounded flex items-center gap-1 transition-colors"
+              >
+                - Eliminar Fila
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Grand Total Row */}
@@ -666,6 +698,38 @@ export default function DocumentPreview({
               })}
             </tbody>
           </table>
+
+          {/* Dynamic Row Controls for Envases */}
+          <div className="flex justify-start gap-2 mt-2 px-1">
+            <button
+              onClick={() => {
+                if (setRiuData) {
+                  setRiuData(prev => ({
+                    ...prev,
+                    envases: [...prev.envases, { codigoLinea: '', codigoArticulo: '', descripcion: '', marca: '', udm: '', servido: '', devuelto: '', precioEur: 0 }]
+                  }));
+                }
+              }}
+              className="px-2 py-1 bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-600 text-[10px] rounded flex items-center gap-1 font-bold transition-colors"
+            >
+              + Añadir Envase
+            </button>
+            {riuData.envases.length > 1 && (
+              <button
+                onClick={() => {
+                  if (setRiuData) {
+                    setRiuData(prev => ({
+                      ...prev,
+                      envases: prev.envases.slice(0, -1)
+                    }));
+                  }
+                }}
+                className="px-2 py-1 bg-white hover:bg-rose-50 border border-stone-300 text-stone-400 hover:text-rose-600 text-[10px] rounded flex items-center gap-1 transition-colors"
+              >
+                - Eliminar Fila
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Comment Box */}

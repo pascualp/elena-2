@@ -486,28 +486,51 @@ export default function App() {
       {/* CORE WRAPPER LAYOUT */}
       <main className="flex-1 bg-stone-50 shadow-inner py-8 px-4 flex justify-center items-start overflow-y-auto">
         <div className="w-full max-w-3xl flex flex-col gap-5">
-          
-          <div className="bg-white border border-stone-350 shadow-2xl rounded-none overflow-hidden select-none">
-            <DocumentPreview
-              isRiuTemplate={useRiuTemplate}
-              riuData={riuData}
-              setRiuData={setRiuData}
-              customTemplate={useRiuTemplate ? null : activeTemplate}
-              filledValues={filledValues}
-              setFilledValues={setFilledValues}
-              templateImage={templateImage}
-              basePdfBuffer={basePdfBuffer}
-              draggedFields={activeTemplate ? activeTemplate.fields : []}
-              onMoveField={handleMoveField}
-              selectedFieldId={selectedFieldId}
-              setSelectedFieldId={setSelectedFieldId}
-              designMode={activeMode === 'diseñar'}
-            />
-          </div>
+          {!basePdfBuffer ? (
+            <div className="bg-white border-2 border-dashed border-stone-300 rounded-xl p-12 flex flex-col items-center justify-center text-center mt-10">
+              <div className="bg-rose-50 text-rose-600 p-4 rounded-full mb-4">
+                <FileText className="w-8 h-8" />
+              </div>
+              <h2 className="text-xl font-bold text-stone-800 mb-2">Sube un PDF Original</h2>
+              <p className="text-stone-500 text-sm mb-6 max-w-md">
+                Para empezar a rellenar, por favor carga el documento PDF original (Albarán o Pedido).
+              </p>
+              <label className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-3 px-6 rounded-lg cursor-pointer shadow-md transition-colors flex items-center gap-2">
+                <Upload className="w-5 h-5" />
+                Seleccionar PDF
+                <input 
+                  type="file" 
+                  accept=".pdf" 
+                  onChange={handleBasePdfUpload} 
+                  className="hidden" 
+                />
+              </label>
+            </div>
+          ) : (
+            <>
+              <div className="bg-white border border-stone-350 shadow-2xl rounded-none overflow-hidden select-none">
+                <DocumentPreview
+                  isRiuTemplate={useRiuTemplate}
+                  riuData={riuData}
+                  setRiuData={setRiuData}
+                  customTemplate={useRiuTemplate ? null : activeTemplate}
+                  filledValues={filledValues}
+                  setFilledValues={setFilledValues}
+                  templateImage={templateImage}
+                  basePdfBuffer={basePdfBuffer}
+                  draggedFields={activeTemplate ? activeTemplate.fields : []}
+                  onMoveField={handleMoveField}
+                  selectedFieldId={selectedFieldId}
+                  setSelectedFieldId={setSelectedFieldId}
+                  designMode={activeMode === 'diseñar'}
+                />
+              </div>
 
-          <p className="text-center text-[11px] text-stone-400 font-medium">
-            💡 Puedes hacer click y rellenar directamente los textos, las cantidades y las firmas sobre este documento de vista previa. El PDF final se descargará igual.
-          </p>
+              <p className="text-center text-[11px] text-stone-400 font-medium">
+                💡 Rellena directamente las cantidades debajo. Podrás consultar el PDF original en la parte superior. Al generar, todo se integrará exactamente sobre las múltiples páginas.
+              </p>
+            </>
+          )}
 
         </div>
       </main>
