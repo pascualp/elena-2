@@ -1,6 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlbaranRiuData, PDFTemplate, FilledValues } from '../types';
-import { FileText, Sparkles, Loader2, AlertCircle } from 'lucide-react';
+import { FileText, Loader2, AlertCircle } from 'lucide-react';
+import { Document, Page, pdfjs } from 'react-pdf';
+
+// Set up PDF.js worker
+pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@5.4.296/build/pdf.worker.min.mjs`;
 
 interface DocumentPreviewProps {
   isRiuTemplate: boolean;
@@ -32,94 +36,34 @@ export default function DocumentPreview({
   setSelectedFieldId,
   designMode = false,
 }: DocumentPreviewProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [pdfJsLoaded, setPdfJsLoaded] = useState(false);
-  const [pdfRendered, setPdfRendered] = useState(false);
-  const [loadingPdf, setLoadingPdf] = useState(false);
+  const [numPages, setNumPages] = useState<number>();
+  const [pageNumber, setPageNumber] = useState<number>(1);
   const [renderError, setRenderError] = useState<string | null>(null);
+  const [pdfFile, setPdfFile] = useState<string | null>(null);
 
-  // 1. Dynamic Script Loader for PDF.JS from high-availability CDN
+  // Safely construct the file object for react-pdf using a Blob URL to avoid memoization warnings
   useEffect(() => {
-    if ((window as any).pdfjsLib) {
-      setPdfJsLoaded(true);
+    if (!basePdfBuffer) {
+      setPdfFile(null);
       return;
     }
-
-    const script = document.createElement('script');
-    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js';
-    script.async = true;
-    script.onload = () => {
-      const pdfjsLib = (window as any).pdfjsLib;
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
-      setPdfJsLoaded(true);
-    };
-    script.onerror = () => {
-      setRenderError('No se pudo cargar la librería PDF.js para la vista previa interactiva.');
-    };
-    document.head.appendChild(script);
-  }, []);
-
-  // 2. Render basePdfBuffer onto Canvas Background when PDFJS and file are ready
-  useEffect(() => {
-    const pdfjsLib = (window as any).pdfjsLib;
-    if (!pdfjsLib || !basePdfBuffer || !canvasRef.current) {
-      setPdfRendered(false);
-      return;
-    }
-
-    let isMounted = true;
-    setLoadingPdf(true);
-    setRenderError(null);
-
-    const renderPdfPage = async () => {
-      try {
-        const bufferCopy = basePdfBuffer.slice(0);
-        const loadingTask = pdfjsLib.getDocument({ data: bufferCopy });
-        const pdf = await loadingTask.promise;
-        
-        if (!isMounted) return;
-        
-        const page = await pdf.getPage(1);
-        if (!isMounted) return;
-
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-
-        // Render at a high resolution (2x) but downscaled with CSS width for subpixel text rendering
-        const viewport = page.getViewport({ scale: 1.8 });
-        const context = canvas.getContext('2d');
-        if (!context) return;
-
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-
-        const renderContext = {
-          canvasContext: context,
-          viewport: viewport,
-        };
-
-        await page.render(renderContext).promise;
-        if (isMounted) {
-          setPdfRendered(true);
-        }
-      } catch (err: any) {
-        console.error('Error rendering PDF page in canvas context:', err);
-        if (isMounted) {
-          setRenderError(`Error al procesar el PDF original: ${err.message || err}`);
-        }
-      } finally {
-        if (isMounted) {
-          setLoadingPdf(false);
-        }
-      }
-    };
-
-    renderPdfPage();
+    const blob = new Blob([basePdfBuffer], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    setPdfFile(url);
 
     return () => {
-      isMounted = false;
+      URL.revokeObjectURL(url);
     };
-  }, [basePdfBuffer, pdfJsLoaded]);
+  }, [basePdfBuffer]);
+
+  function onDocumentLoadSuccess({ numPages }: { numPages: number }): void {
+    setNumPages(numPages);
+    setRenderError(null);
+  }
+
+  function onDocumentLoadError(error: Error): void {
+    setRenderError(`Error al cargar el PDF original: ${error.message}`);
+  }
 
   // Calculate Grand Total for Albarán RIU
   const calculateTotal = () => {
@@ -174,16 +118,9 @@ export default function DocumentPreview({
   // -------------------------------------------------------------
   // VIEW MODE 1: ORIGINAL PDF UPLOADED BACKGROUND & OVERLAY FIELDWRITING EDIT COMPONENT
   // -------------------------------------------------------------
-  if (basePdfBuffer && (pdfRendered || loadingPdf)) {
+  if (basePdfBuffer) {
     return (
       <div className="relative w-full max-w-2xl mx-auto flex flex-col items-center">
-        {loadingPdf && (
-          <div className="absolute inset-x-0 top-0 z-40 bg-white/70 backdrop-blur-sm p-4 text-center text-rose-700 text-xs font-bold rounded-xl flex items-center justify-center gap-2 border border-rose-100 shadow-sm">
-            <Loader2 className="w-4 h-4 animate-spin text-rose-600" />
-            Cargando y procesando la plantilla original en el navegador...
-          </div>
-        )}
-
         {renderError && (
           <div className="bg-amber-50 border border-amber-200 text-amber-900 p-3 text-xs font-semibold rounded-lg flex items-center gap-2 mb-3">
             <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
@@ -203,8 +140,27 @@ export default function DocumentPreview({
             }
           }}
         >
-          {/* Canvas holding high quality page representation */}
-          <canvas ref={canvasRef} className="w-full h-full block" />
+          {/* React-PDF Page render */}
+          <div className="absolute inset-0 z-0 pointer-events-none">
+             <Document
+                file={pdfFile}
+                onLoadSuccess={onDocumentLoadSuccess}
+                onLoadError={onDocumentLoadError}
+                loading={
+                  <div className="flex items-center justify-center h-full text-rose-700 text-xs font-bold gap-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-rose-600" />
+                    Cargando PDF...
+                  </div>
+                }
+              >
+                <Page 
+                  pageNumber={pageNumber} 
+                  renderTextLayer={false} 
+                  renderAnnotationLayer={false}
+                  width={672} // Tailwind max-w-2xl is 672px
+                />
+              </Document>
+          </div>
 
           {/* ------------------------------------------------------- */}
           {/* INTERACTIVE EDIT OVERLAYS FOR ALBARAN RIU TEMPLATE MODE */}
@@ -265,18 +221,58 @@ export default function DocumentPreview({
                         });
                       }
                     }}
-                    className="absolute bg-transparent hover:bg-rose-50/50 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-center border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-xs p-0 transition-all"
+                    className="absolute bg-transparent hover:bg-rose-50/50 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-center border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-xs p-0 transition-all pointer-events-auto"
                     style={{
                       left: '79.2%',
                       top: `${topPct}%`,
                       width: '5.2%',
                       height: '2.0%',
                     }}
-                    title={`Editar cantidad de servido para: ${art.descripcion}`}
+                    title={`Fila de artículo ${index + 1}`}
                     placeholder="-"
                   />
                 );
               })}
+
+              {/* DYNAMIC ROW CONTROL FOR ARTICULOS */}
+              <div 
+                className="absolute flex flex-col gap-1 z-50 pointer-events-auto"
+                style={{
+                  left: '85%',
+                  top: `${((193 + 18.2) / 841.89) * 100}%`,
+                }}
+              >
+                <button
+                  onClick={() => {
+                    if (setRiuData) {
+                      setRiuData(prev => ({
+                        ...prev,
+                        articulos: [...prev.articulos, { codigoLinea: '', codigoArticulo: '', descripcion: '', marca: '', udm: '', pedido: 0, servido: '', precioEur: 0 }]
+                      }));
+                    }
+                  }}
+                  className="bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 rounded shadow-sm w-4 h-4 flex items-center justify-center text-xs font-bold leading-none cursor-pointer"
+                  title="Añadir celda para artículo"
+                >
+                  +
+                </button>
+                {riuData.articulos.length > 1 && (
+                  <button
+                    onClick={() => {
+                      if (setRiuData) {
+                        setRiuData(prev => ({
+                          ...prev,
+                          articulos: prev.articulos.slice(0, -1)
+                        }));
+                      }
+                    }}
+                    className="bg-white border text-stone-400 hover:bg-stone-50 rounded shadow-sm w-4 h-4 flex items-center justify-center text-[10px] font-bold leading-none cursor-pointer"
+                    title="Eliminar última celda"
+                  >
+                    -
+                  </button>
+                )}
+              </div>
 
               {/* INLINE EDITS FOR ENVASES ROWS (SERVIDO & DEVUELTO) */}
               {riuData.envases.map((env, index) => {
@@ -298,14 +294,14 @@ export default function DocumentPreview({
                           });
                         }
                       }}
-                      className="absolute bg-transparent hover:bg-rose-50/40 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-center border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-[11px] p-0 transition-all"
+                      className="absolute bg-transparent hover:bg-rose-50/40 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-center border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-[11px] p-0 transition-all pointer-events-auto"
                       style={{
                         left: '71.4%',
                         top: `${topPct}%`,
                         width: '5.0%',
                         height: '1.8%',
                       }}
-                      title={`Envase ${env.descripcion} Servido`}
+                      title={`Envase fila ${index + 1}`}
                       placeholder="-"
                     />
                     
@@ -322,19 +318,59 @@ export default function DocumentPreview({
                           });
                         }
                       }}
-                      className="absolute bg-transparent hover:bg-rose-50/40 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-center border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-[11px] p-0 transition-all"
+                      className="absolute bg-transparent hover:bg-rose-50/40 focus:bg-rose-50/80 text-rose-600 font-mono font-bold text-center border-b border-dashed border-rose-300 focus:border-rose-500 rounded-none outline-none text-[11px] p-0 transition-all pointer-events-auto"
                       style={{
                         left: '79.3%',
                         top: `${topPct}%`,
                         width: '5.0%',
                         height: '1.8%',
                       }}
-                      title={`Envase ${env.descripcion} Devuelto`}
+                      title={`Envase Devuelto fila ${index + 1}`}
                       placeholder="-"
                     />
                   </React.Fragment>
                 );
               })}
+
+              {/* DYNAMIC ROW CONTROL FOR ENVASES */}
+              <div 
+                className="absolute flex flex-col gap-1 z-50 pointer-events-auto"
+                style={{
+                  left: '85.5%',
+                  top: `${((envStartY + 16.2) / 841.89) * 100}%`,
+                }}
+              >
+                <button
+                  onClick={() => {
+                    if (setRiuData) {
+                      setRiuData(prev => ({
+                        ...prev,
+                        envases: [...prev.envases, { codigoLinea: '', codigoArticulo: '', descripcion: '', marca: '', udm: '', servido: '', devuelto: '', precioEur: 0 }]
+                      }));
+                    }
+                  }}
+                  className="bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 rounded shadow-sm w-4 h-4 flex items-center justify-center text-xs font-bold leading-none cursor-pointer"
+                  title="Añadir fila de envase"
+                >
+                  +
+                </button>
+                {riuData.envases.length > 1 && (
+                  <button
+                    onClick={() => {
+                      if (setRiuData) {
+                        setRiuData(prev => ({
+                          ...prev,
+                          envases: prev.envases.slice(0, -1)
+                        }));
+                      }
+                    }}
+                    className="bg-white border text-stone-400 hover:bg-stone-50 rounded shadow-sm w-4 h-4 flex items-center justify-center text-[10px] font-bold leading-none cursor-pointer"
+                    title="Eliminar última fila de envase"
+                  >
+                    -
+                  </button>
+                )}
+              </div>
 
               {/* COMENTARIO INPUT OVERLAY */}
               <input
